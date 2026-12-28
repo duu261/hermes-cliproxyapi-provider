@@ -638,6 +638,22 @@ class GatewayTestCase(unittest.TestCase):
         return [r for r in _Gateway.seen if "/management/" in r["path"]]
 
 
+class ImageModalityTests(unittest.TestCase):
+    def test_accepts_canonical_and_mime_image_tokens(self):
+        for token in ("image", "IMAGE", " image ", "image/jpeg", "image/png", "IMAGE/WEBP"):
+            self.assertTrue(cpa._is_image_modality(token), token)
+        for token in ("text", "audio", "vision", "", None, 42, "imagex", "image_", "multi-image"):
+            self.assertFalse(cpa._is_image_modality(token), token)
+
+    def test_definition_meta_maps_mime_image_to_vision(self):
+        meta = cpa.definition_meta({"supportedInputModalities": ["text", "image/webp"]})
+        self.assertTrue(meta["supports_vision"])
+        self.assertFalse(
+            cpa.definition_meta({"supportedInputModalities": ["text"]})["supports_vision"]
+        )
+        self.assertNotIn("supports_vision", cpa.definition_meta({}))
+
+
 class PublicCatalogTests(GatewayTestCase):
     def test_fetch_catalog_merges_three_public_lists_and_owners(self):
         catalog = cpa.fetch_public_catalog(self.root, API_KEY, timeout=5)
@@ -656,6 +672,20 @@ class PublicCatalogTests(GatewayTestCase):
         self.assertEqual(gem["context_window"], 1048576)
         self.assertEqual(gem["max_output_tokens"], 65536)
         self.assertTrue(gem["supports_vision"])
+
+    def test_mime_image_modalities_count_as_vision(self):
+        _Gateway.routes["/v1beta/models"] = {
+            "models": [
+                {
+                    "name": "models/claude-opus-5-5",
+                    "supportedInputModalities": ["text", "image/jpeg"],
+                },
+                {"name": "models/gpt-5.6", "supportedInputModalities": ["text"]},
+            ]
+        }
+        catalog = cpa.fetch_public_catalog(self.root, API_KEY, timeout=5)
+        self.assertTrue(catalog.meta["claude-opus-5-5"]["supports_vision"])
+        self.assertFalse(catalog.meta["gpt-5.6"]["supports_vision"])
 
     def test_requests_send_identifying_user_agent_and_bearer(self):
         cpa.fetch_public_catalog(self.root, API_KEY, timeout=5)

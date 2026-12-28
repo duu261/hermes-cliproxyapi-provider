@@ -537,6 +537,14 @@ def _efforts(values: Iterable[Any]) -> list[str]:
     return out
 
 
+def _is_image_modality(value: Any) -> bool:
+    """True for CPA's canonical ``image`` token or any ``image/*`` MIME type."""
+    if not isinstance(value, str):
+        return False
+    token = value.strip().lower()
+    return token == "image" or token.startswith("image/")
+
+
 # ── Catalog ─────────────────────────────────────────────────────────────────
 
 
@@ -623,9 +631,7 @@ def fetch_public_catalog(
             entry["context_window"] = window
         modalities = item.get("supportedInputModalities")
         if isinstance(modalities, list) and modalities:
-            entry["supports_vision"] = any(
-                isinstance(m, str) and m.lower() == "image" for m in modalities
-            )
+            entry["supports_vision"] = any(_is_image_modality(m) for m in modalities)
 
     try:
         anthropic = get_json(
@@ -670,9 +676,7 @@ def definition_meta(item: dict[str, Any]) -> dict[str, Any]:
         entry["max_output_tokens"] = output
     modalities = item.get("supportedInputModalities")
     if isinstance(modalities, list) and modalities:
-        entry["supports_vision"] = any(
-            isinstance(m, str) and m.lower() == "image" for m in modalities
-        )
+        entry["supports_vision"] = any(_is_image_modality(m) for m in modalities)
     thinking = item.get("thinking")
     if isinstance(thinking, dict):
         entry["supports_reasoning"] = True
